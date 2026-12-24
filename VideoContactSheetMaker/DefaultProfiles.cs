@@ -1,6 +1,5 @@
 using System;
 using System.Xml.Serialization;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace VideoContactSheetMaker {
 	public interface IProfile {

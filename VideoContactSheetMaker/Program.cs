@@ -72,10 +72,10 @@ namespace VideoContactSheetMaker {
 			}
 
 			static void EnsureFFFilesExist() {
-				if (!File.Exists(Utils.FfprobePath) && !File.Exists(Utils.FfprobePath + ".exe")) {
+				if (string.IsNullOrEmpty(Utils.FfprobePath) || !File.Exists(Utils.FfprobePath)) {
 					throw new ParseException(string.Format(Properties.Resources.MissingFile, Utils.FFprobeExecutableName));
 				}
-				if (!File.Exists(Utils.FfmpegPath) && !File.Exists(Utils.FfmpegPath + ".exe")) {
+				if (string.IsNullOrEmpty(Utils.FfmpegPath) || !File.Exists(Utils.FfmpegPath)) {
 					throw new ParseException(string.Format(Properties.Resources.MissingFile, Utils.FFmpegExecutableName));
 				}
 			}

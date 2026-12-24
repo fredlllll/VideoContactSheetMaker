@@ -1,7 +1,6 @@
 using System;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace VideoContactSheetMaker
@@ -15,59 +14,54 @@ namespace VideoContactSheetMaker
         public static readonly string CurrentDirectory;
         private static readonly string[] suf = { " B", " KB", " MB", " GB", " TB", " PB", " EB" };
 
-        public static bool FfFilesExist
-        {
-            get
-            {
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-                {
-                    return File.Exists(FfmpegPath + ".exe") && File.Exists(FfprobePath + ".exe");
-                }
-                return File.Exists(FfmpegPath) && File.Exists(FfprobePath);
-            }
-        }
+        public static bool FfFilesExist =>
+            !string.IsNullOrEmpty(FfmpegPath) && File.Exists(FfmpegPath) &&
+            !string.IsNullOrEmpty(FfprobePath) && File.Exists(FfprobePath);
 
         static Utils()
         {
             CurrentDirectory = Path.GetDirectoryName(typeof(FFmpegWrapper.FFmpegWrapper).Assembly.Location);
-            var pathsEnv = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator);
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            FfmpegPath = FindExecutable(GetExecutableName(FFmpegExecutableName));
+            FfprobePath = FindExecutable(GetExecutableName(FFprobeExecutableName));
+        }
+
+        private static string GetExecutableName(string name) =>
+            RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? name + ".exe" : name;
+
+        private static string FindExecutable(string executableName)
+        {
+            var localDirectories = new[] {
+                CurrentDirectory,
+                Path.Combine(CurrentDirectory, "bin")
+            };
+            foreach (var directory in localDirectories)
             {
-                if (File.Exists(CurrentDirectory + $"\\{FFmpegExecutableName}.exe"))
-                    FfmpegPath = CurrentDirectory + $"\\{FFmpegExecutableName}";
-                else if (File.Exists(CurrentDirectory + $"\\bin\\{FFmpegExecutableName}.exe"))
-                    FfmpegPath = CurrentDirectory + $"\\bin\\{FFmpegExecutableName}";
-                if (File.Exists(CurrentDirectory + $"\\{FFprobeExecutableName}.exe"))
-                    FfprobePath = CurrentDirectory + $"\\{FFprobeExecutableName}";
-                else if (File.Exists(CurrentDirectory + $"\\bin\\{FFprobeExecutableName}.exe"))
-                    FfprobePath = CurrentDirectory + $"\\bin\\{FFprobeExecutableName}";
+                var candidate = Path.Combine(directory, executableName);
+                if (File.Exists(candidate))
+                    return candidate;
             }
 
+            var pathsEnv = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator);
+            if (pathsEnv == null)
+                return null;
 
-            if (pathsEnv != null && (string.IsNullOrEmpty(FfprobePath) || string.IsNullOrEmpty(FfmpegPath)))
-                foreach (var path in pathsEnv)
+            foreach (var rawPath in pathsEnv)
+            {
+                var path = rawPath.Trim().Trim('"');
+                if (string.IsNullOrEmpty(path) || !Directory.Exists(path))
+                    continue;
+                try
                 {
-                    if (!Directory.Exists(path))
-                    {
-                        continue;
-                    }
-                    try
-                    {
-                        var files = new DirectoryInfo(path).GetFiles();
-
-                        if (string.IsNullOrEmpty(FfmpegPath))
-                            FfmpegPath = files.FirstOrDefault(x => x.Name.StartsWith(FFmpegExecutableName, true, CultureInfo.InvariantCulture))
-                                ?.FullName;
-                        if (string.IsNullOrEmpty(FfprobePath))
-                            FfprobePath = files.FirstOrDefault(x => x.Name.StartsWith(FFprobeExecutableName, true, CultureInfo.InvariantCulture))
-                                ?.FullName;
-                    }
-                    catch (Exception e)
-                    {
-                        Console.WriteLine(e);
-                    }
-
+                    var candidate = Path.Combine(path, executableName);
+                    if (File.Exists(candidate))
+                        return candidate;
                 }
+                catch (Exception e)
+                {
+                    Console.WriteLine(e);
+                }
+            }
+            return null;
         }
 
 

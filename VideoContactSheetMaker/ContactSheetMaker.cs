@@ -1,11 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using SixLabors.Fonts;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
-using SixLabors.Primitives;
+using SkiaSharp;
 
 namespace VideoContactSheetMaker {
 	class ContactSheetMaker {
@@ -18,7 +14,7 @@ namespace VideoContactSheetMaker {
 		private const int HeaderHeight = 90;
 		private int TotalThumbnails => Profile.Rows * Profile.Columns;
 
-		private readonly Dictionary<CustomFonts, FontFamily> TextFonts = new Dictionary<CustomFonts, FontFamily>();
+		private readonly Dictionary<CustomFonts, SKTypeface> TextFonts = new Dictionary<CustomFonts, SKTypeface>();
 
 		public ContactSheetMaker(IProfile profile, List<InputFile> includes, bool recursive, string outputPath) {
 			Profile = profile;
@@ -43,17 +39,41 @@ namespace VideoContactSheetMaker {
 		void InstallFonts() {
 			var dir = Utils.SafePathCombine(System.IO.Path.GetDirectoryName(typeof(ContactSheetMaker).Assembly.Location), "Fonts");
 
-			var fonts = new FontCollection();
-			using (var ms = System.IO.File.OpenRead(Utils.SafePathCombine(dir, "monofonto.ttf")))
-				TextFonts.Add(CustomFonts.MonoFonto, fonts.Install(ms));
-			using (var ms = System.IO.File.OpenRead(Utils.SafePathCombine(dir, "neoletters.ttf")))
-				TextFonts.Add(CustomFonts.NeoLetters, fonts.Install(ms));
-			using (var ms = System.IO.File.OpenRead(Utils.SafePathCombine(dir, "absender1.ttf")))
-				TextFonts.Add(CustomFonts.Absender, fonts.Install(ms));
-			using (var ms = System.IO.File.OpenRead(Utils.SafePathCombine(dir, "FUTRFW.ttf")))
-				TextFonts.Add(CustomFonts.FuturistFixed, fonts.Install(ms));
-			using (var ms = System.IO.File.OpenRead(Utils.SafePathCombine(dir, "RobotoMono-Bold.ttf")))
-				TextFonts.Add(CustomFonts.Roboto, fonts.Install(ms));
+			TextFonts.Add(CustomFonts.MonoFonto, LoadTypeface(Utils.SafePathCombine(dir, "monofonto.ttf")));
+			TextFonts.Add(CustomFonts.NeoLetters, LoadTypeface(Utils.SafePathCombine(dir, "neoletters.ttf")));
+			TextFonts.Add(CustomFonts.Absender, LoadTypeface(Utils.SafePathCombine(dir, "absender1.ttf")));
+			TextFonts.Add(CustomFonts.FuturistFixed, LoadTypeface(Utils.SafePathCombine(dir, "FUTRFW.ttf")));
+			TextFonts.Add(CustomFonts.Roboto, LoadTypeface(Utils.SafePathCombine(dir, "RobotoMono-Bold.ttf")));
+		}
+
+		static SKTypeface LoadTypeface(string path) {
+			var typeface = SKTypeface.FromFile(path);
+			if (typeface == null)
+				throw new InvalidOperationException($"Unable to load font '{path}'.");
+			return typeface;
+		}
+
+		static SKFont CreateFont(SKTypeface typeface, float size, bool bold = false) {
+			var font = new SKFont(typeface, size);
+			font.Embolden = bold;
+			return font;
+		}
+
+		static float GetLineHeight(SKFont font) {
+			var metrics = font.Metrics;
+			return metrics.Descent - metrics.Ascent + metrics.Leading;
+		}
+
+		static void DrawTextLine(SKCanvas canvas, string text, SKFont font, SKPaint paint, float x, float top) {
+			var metrics = font.Metrics;
+			canvas.DrawText(text, x, top - metrics.Ascent, SKTextAlign.Left, font, paint);
+		}
+
+		static void DrawMultilineText(SKCanvas canvas, string text, SKFont font, SKPaint paint, float x, float top) {
+			var lineHeight = GetLineHeight(font);
+			var lines = text.Split('\n');
+			for (var i = 0; i < lines.Length; i++)
+				DrawTextLine(canvas, lines[i].TrimEnd('\r'), font, paint, x, top + i * lineHeight);
 		}
 
 		public void CreateThumbnails() {
@@ -79,59 +99,62 @@ namespace VideoContactSheetMaker {
 
 				var imageWidth = Profile.Columns * Profile.ThumbnailWidth;
 				var imageHeight = Profile.Rows * Profile.ThumbnailHeight + (Profile.HasHeader ? HeaderHeight : 0);
-				using (var img = new Image<Rgba32>(imageWidth, imageHeight)) {
-					img.Mutate(ctx => {
-						ctx.Fill(Profile.BackgroundColor);
+				var imageInfo = new SKImageInfo(imageWidth, imageHeight);
+				using (var surface = SKSurface.Create(imageInfo)) {
+					if (surface == null)
+						throw new InvalidOperationException($"Unable to create an image surface of {imageWidth}x{imageHeight}.");
+					var canvas = surface.Canvas;
+					canvas.Clear((SKColor)Profile.BackgroundColor);
 
-
-						if (Profile.HasHeader) {
-							var font = TextFonts[Profile.Font].CreateFont(16, FontStyle.Regular);
-							
+					if (Profile.HasHeader) {
+						using (var font = CreateFont(TextFonts[Profile.Font], 16))
+						using (var textPaint = new SKPaint { IsAntialias = true, Color = (SKColor)Profile.HeaderTextColor }) {
 							string text =
 								$@"{$"{"File Name: ".PadRight(Profile.FontHeaderColumnWidth, ' ')} {f.Filename}"}
 {$"{"File Size: ".PadRight(Profile.FontHeaderColumnWidth, ' ')} {Utils.BytesToString(f.FileSize)}"} ({f.FileSize:N0} bytes)
 {$"{"Resolution: ".PadRight(Profile.FontHeaderColumnWidth, ' ')} {mediaInfo.Streams[0].Width}x{mediaInfo.Streams[0].Height}"}
 {$"{"Duration: ".PadRight(Profile.FontHeaderColumnWidth, ' ')} {mediaInfo.Duration.TrimMiliseconds()}"}";
-							ctx.DrawText(text, font, Profile.HeaderTextColor, new Point(7, 7));
+							DrawMultilineText(canvas, text, font, textPaint, 7, 7);
 							if (Profile.ShowAdvertisement) {
-								var opt = new TextGraphicsOptions(true) {
-									BlendPercentage = 0.7f,
-									BlenderMode = PixelBlenderMode.Over
-								};
-								var bigFont = TextFonts[Profile.Font].CreateFont(44, FontStyle.Bold);
-								var size = TextMeasurer.Measure(AdvertisementText, new RendererOptions(bigFont));
-								ctx.DrawText(opt, AdvertisementText, bigFont, Profile.HeaderTextColor,
-									new PointF(imageWidth - size.Width - 3, 7));
-								var subSize = TextMeasurer.Measure(AdvertisementSubText, new RendererOptions(font));
-								ctx.DrawText(opt, AdvertisementSubText, font, Profile.HeaderTextColor,
-									new PointF(imageWidth - subSize.Width - 3, 7 + size.Height + 3));
+								var headerColor = (SKColor)Profile.HeaderTextColor;
+								textPaint.Color = headerColor.WithAlpha((byte)(headerColor.Alpha * 0.7f));
+								using (var bigFont = CreateFont(TextFonts[Profile.Font], 44, true)) {
+									var bigWidth = bigFont.MeasureText(AdvertisementText, textPaint);
+									var bigHeight = GetLineHeight(bigFont);
+									DrawTextLine(canvas, AdvertisementText, bigFont, textPaint,
+										imageWidth - bigWidth - 3, 7);
+									var subWidth = font.MeasureText(AdvertisementSubText, textPaint);
+									DrawTextLine(canvas, AdvertisementSubText, font, textPaint,
+										imageWidth - subWidth - 3, 7 + bigHeight + 3);
+								}
 							}
 						}
+					}
 
-
-
-
-						var currentHeight = Profile.HasHeader ? HeaderHeight : 0;
-						var currentWidth = 0;
-						var columnCounter = 0;
+					var currentHeight = Profile.HasHeader ? HeaderHeight : 0;
+					var currentWidth = 0;
+					var columnCounter = 0;
+					using (var timestampFont = CreateFont(TextFonts[Profile.Font], 22, true))
+					using (var overlayPaint = new SKPaint { IsAntialias = true, Color = (SKColor)Profile.OverlayTextColor }) {
 						for (int i = 0; i < TotalThumbnails; i++) {
-							ctx.DrawImage(Image.Load(thumbnails[i]), 1f, new Point(currentWidth, currentHeight));
+							using (var thumbnail = SKImage.FromEncodedData(thumbnails[i])) {
+								if (thumbnail == null)
+									throw new InvalidOperationException("Unable to decode thumbnail image.");
+								var sampling = new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None);
+								canvas.DrawImage(thumbnail, currentWidth, currentHeight, sampling, null);
+							}
 
 							if (Profile.ShowTimeStamp) {
-								var font = TextFonts[Profile.Font].CreateFont(22, FontStyle.Bold);
 								var timestamp = 0f;
 								for (int j = 0; j <= i; j++)
 									timestamp += positionList[j];
 								string text =
 									$"{TimeSpan.FromSeconds(mediaInfo.Duration.TotalSeconds / 100 * (timestamp * 100f)).TrimMiliseconds()}";
-								var opt = new TextGraphicsOptions(true) {
-									BlendPercentage = 1f,
-									BlenderMode = PixelBlenderMode.Over
-								};
-								var size = TextMeasurer.Measure(text, new RendererOptions(font));
-								ctx.DrawText(opt, text, font, Profile.OverlayTextColor,
-									new PointF(currentWidth + Profile.ThumbnailWidth - size.Width - 3,
-										currentHeight + Profile.ThumbnailHeight - size.Height - 3));
+								var width = timestampFont.MeasureText(text, overlayPaint);
+								var height = GetLineHeight(timestampFont);
+								DrawTextLine(canvas, text, timestampFont, overlayPaint,
+									currentWidth + Profile.ThumbnailWidth - width - 3,
+									currentHeight + Profile.ThumbnailHeight - height - 3);
 							}
 
 							currentWidth += Profile.ThumbnailWidth;
@@ -142,18 +165,19 @@ namespace VideoContactSheetMaker {
 								currentWidth = 0;
 							}
 						}
+					}
 
-					});
 					var outputFile = Utils.SafePathCombine(string.IsNullOrEmpty(OutputFolder) ? (f.Type == InputFileType.Url ? Utils.CurrentDirectory : System.IO.Path.GetDirectoryName(f.File)) : OutputFolder,
 						f.FilenameWithoutExtension + ".jpg");
-					img.Save(outputFile);
+					using (var img = surface.Snapshot())
+					using (var data = img.Encode(SKEncodedImageFormat.Jpeg, 100))
+					using (var output = System.IO.File.Create(outputFile)) {
+						data.SaveTo(output);
+					}
 					st.Stop();
 					Console.WriteLine($"'{outputFile}' created in {st.Elapsed}");
 				}
-
-
 			}
-
 		}
 	}
 }
