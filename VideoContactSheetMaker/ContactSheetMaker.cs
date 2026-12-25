@@ -11,14 +11,18 @@ namespace VideoContactSheetMaker {
 		private readonly IProfile Profile;
 		readonly string OutputFolder;
 
-		private const int HeaderHeight = 90;
+		internal const int HeaderHeight = 90;
+		private readonly int SheetWidth;
+		private readonly int SheetHeight;
 		private int TotalThumbnails => Profile.Rows * Profile.Columns;
 
 		private readonly Dictionary<CustomFonts, SKTypeface> TextFonts = new Dictionary<CustomFonts, SKTypeface>();
 
-		public ContactSheetMaker(IProfile profile, List<InputFile> includes, bool recursive, string outputPath) {
+		public ContactSheetMaker(IProfile profile, List<InputFile> includes, bool recursive, string outputPath, int sheetWidth, int sheetHeight) {
 			Profile = profile;
 			OutputFolder = outputPath;
+			SheetWidth = sheetWidth;
+			SheetHeight = sheetHeight;
 			InstallFonts();
 			foreach (var s in includes) {
 				switch (s.Type) {
@@ -76,11 +80,24 @@ namespace VideoContactSheetMaker {
 				DrawTextLine(canvas, lines[i].TrimEnd('\r'), font, paint, x, top + i * lineHeight);
 		}
 
+		static int[] BuildEdges(int start, int length, int count) {
+			var edges = new int[count + 1];
+			for (var i = 0; i <= count; i++)
+				edges[i] = start + (int)((long)length * i / count);
+			return edges;
+		}
+
 		public void CreateThumbnails() {
 			var positionList = new float[TotalThumbnails];
 			for (var i = 0; i < TotalThumbnails; i++) {
 				positionList[i] = 1.0F / (TotalThumbnails + 1);
 			}
+
+			var columns = Profile.Columns;
+			var rows = Profile.Rows;
+			var headerHeight = Profile.HasHeader ? HeaderHeight : 0;
+			var columnEdges = BuildEdges(0, SheetWidth, columns);
+			var rowEdges = BuildEdges(headerHeight, SheetHeight - headerHeight, rows);
 
 			foreach (var f in InputFiles) {
 				var st = Stopwatch.StartNew();
@@ -91,18 +108,19 @@ namespace VideoContactSheetMaker {
 				var thumbnails = new byte[TotalThumbnails][];
 				var position = 0f;
 				for (int i = 0; i < TotalThumbnails; i++) {
+					var row = i / columns;
+					var column = i % columns;
+					var cellWidth = columnEdges[column + 1] - columnEdges[column];
+					var cellHeight = rowEdges[row + 1] - rowEdges[row];
 					var ffMpeg = new FFmpegWrapper.FFmpegWrapper();
 					position += Convert.ToSingle(mediaInfo.Duration.TotalSeconds * positionList[i]);
-					thumbnails[i] = ffMpeg.GetVideoThumbnail(f.File, position, Profile.ThumbnailWidth,
-						Profile.ThumbnailHeight);
+					thumbnails[i] = ffMpeg.GetVideoThumbnail(f.File, position, cellWidth, cellHeight);
 				}
 
-				var imageWidth = Profile.Columns * Profile.ThumbnailWidth;
-				var imageHeight = Profile.Rows * Profile.ThumbnailHeight + (Profile.HasHeader ? HeaderHeight : 0);
-				var imageInfo = new SKImageInfo(imageWidth, imageHeight);
+				var imageInfo = new SKImageInfo(SheetWidth, SheetHeight);
 				using (var surface = SKSurface.Create(imageInfo)) {
 					if (surface == null)
-						throw new InvalidOperationException($"Unable to create an image surface of {imageWidth}x{imageHeight}.");
+						throw new InvalidOperationException($"Unable to create an image surface of {SheetWidth}x{SheetHeight}.");
 					var canvas = surface.Canvas;
 					canvas.Clear((SKColor)Profile.BackgroundColor);
 
@@ -122,21 +140,24 @@ namespace VideoContactSheetMaker {
 									var bigWidth = bigFont.MeasureText(AdvertisementText, textPaint);
 									var bigHeight = GetLineHeight(bigFont);
 									DrawTextLine(canvas, AdvertisementText, bigFont, textPaint,
-										imageWidth - bigWidth - 3, 7);
+										SheetWidth - bigWidth - 3, 7);
 									var subWidth = font.MeasureText(AdvertisementSubText, textPaint);
 									DrawTextLine(canvas, AdvertisementSubText, font, textPaint,
-										imageWidth - subWidth - 3, 7 + bigHeight + 3);
+										SheetWidth - subWidth - 3, 7 + bigHeight + 3);
 								}
 							}
 						}
 					}
 
-					var currentHeight = Profile.HasHeader ? HeaderHeight : 0;
-					var currentWidth = 0;
-					var columnCounter = 0;
 					using (var timestampFont = CreateFont(TextFonts[Profile.Font], 22, true))
 					using (var overlayPaint = new SKPaint { IsAntialias = true, Color = (SKColor)Profile.OverlayTextColor }) {
 						for (int i = 0; i < TotalThumbnails; i++) {
+							var row = i / columns;
+							var column = i % columns;
+							var currentWidth = columnEdges[column];
+							var currentHeight = rowEdges[row];
+							var cellWidth = columnEdges[column + 1] - currentWidth;
+							var cellHeight = rowEdges[row + 1] - currentHeight;
 							using (var thumbnail = SKImage.FromEncodedData(thumbnails[i])) {
 								if (thumbnail == null)
 									throw new InvalidOperationException("Unable to decode thumbnail image.");
@@ -153,16 +174,8 @@ namespace VideoContactSheetMaker {
 								var width = timestampFont.MeasureText(text, overlayPaint);
 								var height = GetLineHeight(timestampFont);
 								DrawTextLine(canvas, text, timestampFont, overlayPaint,
-									currentWidth + Profile.ThumbnailWidth - width - 3,
-									currentHeight + Profile.ThumbnailHeight - height - 3);
-							}
-
-							currentWidth += Profile.ThumbnailWidth;
-							columnCounter++;
-							if (columnCounter == Profile.Columns) {
-								currentHeight += Profile.ThumbnailHeight;
-								columnCounter = 0;
-								currentWidth = 0;
+									currentWidth + cellWidth - width - 3,
+									currentHeight + cellHeight - height - 3);
 							}
 						}
 					}

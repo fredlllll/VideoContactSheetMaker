@@ -31,12 +31,17 @@ Available commands:
   -p Path        Optional: Path to profile or a default profile name, otherwise it uses standard profile
   -r             Optional: Recursive, applies to included folders
   -o Path        Optional: Output folder, by default its the same folder as the file
+  --rows N       Optional: Override the number of rows in the grid
+  --columns N    Optional: Override the number of columns in the grid
+  --sheet-width N       Optional: Width of the output contact sheet in pixels (default: 1920)
+  --sheet-height N      Optional: Height of the output contact sheet in pixels (inferred if omitted; both given fits inside without stretching)
 
 Examples:
 VideoContactSheetMaker -i "C:\Videos\sample.mp4"
 VideoContactSheetMaker -i "C:\Videos\"
 VideoContactSheetMaker -i "C:\Videos\" -p default2
 VideoContactSheetMaker -i "C:\Videos\" -i "C:\Videos2\" -r -p "C:\profile.xml" -o "C:\Screens\"
+VideoContactSheetMaker -i "C:\Videos\sample.mp4" --rows 2 --columns 3 --sheet-width 1920 --sheet-height 1080
 ```
 
 # Screenshots

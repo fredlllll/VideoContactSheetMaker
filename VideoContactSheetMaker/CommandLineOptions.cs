@@ -14,5 +14,17 @@ namespace VideoContactSheetMaker {
 
 		[Option('o', "output", HelpText = "Output folder, by default its the same folder as the file.")]
 		public string OutputFolder { get; set; }
+
+		[Option("columns", HelpText = "Override the number of columns in the grid.")]
+		public int? Columns { get; set; }
+
+		[Option("rows", HelpText = "Override the number of rows in the grid.")]
+		public int? Rows { get; set; }
+
+		[Option("sheet-width", HelpText = "Width of the output contact sheet in pixels (default: 1920 when neither sheet dimension is specified).")]
+		public int? SheetWidth { get; set; }
+
+		[Option("sheet-height", HelpText = "Height of the output contact sheet in pixels. Inferred if omitted.")]
+		public int? SheetHeight { get; set; }
 	}
 }

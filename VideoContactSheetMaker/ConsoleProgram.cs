@@ -7,6 +7,8 @@ namespace VideoContactSheetMaker {
 		readonly List<InputFile> IncludeFolders = new List<InputFile>();
 		bool Recursive;
 		string OutputFolder;
+		int SheetWidth = 1920;
+		int SheetHeight = 1080;
 		IProfile Profile = new DefaultProfile3();
 
 		ContactSheetMaker cs;
@@ -37,7 +39,7 @@ namespace VideoContactSheetMaker {
 		}
 
 		void DoWork() {
-			cs = new ContactSheetMaker(Profile, IncludeFolders, Recursive, OutputFolder);
+			cs = new ContactSheetMaker(Profile, IncludeFolders, Recursive, OutputFolder, SheetWidth, SheetHeight);
 			cs.CreateThumbnails();
 		}
 
@@ -71,6 +73,20 @@ namespace VideoContactSheetMaker {
 				Profile = profile ?? new DefaultProfile1();
 			}
 
+			if (options.Columns.HasValue) {
+				if (options.Columns.Value <= 0)
+					throw new ParseException("Columns must be greater than 0.");
+				Profile.Columns = options.Columns.Value;
+			}
+
+			if (options.Rows.HasValue) {
+				if (options.Rows.Value <= 0)
+					throw new ParseException("Rows must be greater than 0.");
+				Profile.Rows = options.Rows.Value;
+			}
+
+			CalculateSheetLayout(options.SheetWidth, options.SheetHeight);
+
 			if (!string.IsNullOrEmpty(options.OutputFolder)) {
 				OutputFolder = Path.GetFullPath(options.OutputFolder);
 				if (!Directory.Exists(OutputFolder))
@@ -93,6 +109,55 @@ namespace VideoContactSheetMaker {
 					}
 				}
 			}
+		}
+
+		void CalculateSheetLayout(int? requestedWidth, int? requestedHeight) {
+			if (Profile.Columns <= 0)
+				throw new ParseException("Columns must be greater than 0.");
+			if (Profile.Rows <= 0)
+				throw new ParseException("Rows must be greater than 0.");
+			if (Profile.ThumbnailWidth <= 0 || Profile.ThumbnailHeight <= 0)
+				throw new ParseException("Thumbnail dimensions in the profile must be greater than 0.");
+			if (requestedWidth.HasValue && requestedWidth.Value <= 0)
+				throw new ParseException("Sheet width must be greater than 0.");
+			if (requestedHeight.HasValue && requestedHeight.Value <= 0)
+				throw new ParseException("Sheet height must be greater than 0.");
+
+			var columns = Profile.Columns;
+			var rows = Profile.Rows;
+			var headerHeight = Profile.HasHeader ? ContactSheetMaker.HeaderHeight : 0;
+			var thumbnailAspect = (double)Profile.ThumbnailWidth / Profile.ThumbnailHeight;
+			int cellWidth;
+			int cellHeight;
+
+			if (requestedWidth.HasValue && requestedHeight.HasValue) {
+				// Fit a sheet with the profile's thumbnail aspect ratio inside the requested rectangle.
+				var availableHeight = requestedHeight.Value - headerHeight;
+				if (requestedWidth.Value < columns || availableHeight < rows)
+					throw new ParseException("Sheet dimensions are too small for the grid.");
+				var maxCellWidth = (double)requestedWidth.Value / columns;
+				var maxCellHeight = (double)availableHeight / rows;
+				var scale = Math.Min(maxCellWidth / Profile.ThumbnailWidth, maxCellHeight / Profile.ThumbnailHeight);
+				cellWidth = Math.Max(1, Math.Min((int)maxCellWidth, (int)Math.Round(Profile.ThumbnailWidth * scale)));
+				cellHeight = Math.Max(1, Math.Min((int)maxCellHeight, (int)Math.Round(Profile.ThumbnailHeight * scale)));
+			}
+			else if (requestedHeight.HasValue) {
+				var availableHeight = requestedHeight.Value - headerHeight;
+				if (availableHeight < rows)
+					throw new ParseException("Sheet height is too small for the number of rows.");
+				cellHeight = availableHeight / rows;
+				cellWidth = Math.Max(1, (int)Math.Round(cellHeight * thumbnailAspect));
+			}
+			else {
+				var width = requestedWidth ?? 1920;
+				if (width < columns)
+					throw new ParseException("Sheet width is too small for the number of columns.");
+				cellWidth = width / columns;
+				cellHeight = Math.Max(1, (int)Math.Round(cellWidth / thumbnailAspect));
+			}
+
+			SheetWidth = columns * cellWidth;
+			SheetHeight = rows * cellHeight + headerHeight;
 		}
 
 		static void EnsureFFFilesExist() {
