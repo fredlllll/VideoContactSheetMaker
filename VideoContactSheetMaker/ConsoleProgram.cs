@@ -59,7 +59,7 @@ namespace VideoContactSheetMaker {
 			}
 
 			ApplyStyleOptions(options);
-			CalculateSheetLayout(options.SheetWidth, options.SheetHeight);
+			ApplySheetOptions(options);
 
 			if (!string.IsNullOrEmpty(options.OutputFolder)) {
 				OutputFolder = Path.GetFullPath(options.OutputFolder);
@@ -137,60 +137,13 @@ namespace VideoContactSheetMaker {
 			return new SKColor((byte)((rgba >> 24) & 0xFF), (byte)((rgba >> 16) & 0xFF), (byte)((rgba >> 8) & 0xFF), (byte)(rgba & 0xFF));
 		}
 
-		void CalculateSheetLayout(int? requestedWidth, int? requestedHeight) {
-			if (Settings.Columns <= 0)
-				throw new ParseException("Columns must be greater than 0.");
-			if (Settings.Rows <= 0)
-				throw new ParseException("Rows must be greater than 0.");
-			if (Settings.ThumbnailAspect <= 0)
-				throw new ParseException("Thumbnail aspect ratio must be greater than 0.");
-			if (requestedWidth.HasValue && requestedWidth.Value <= 0)
+		void ApplySheetOptions(CommandLineOptions options) {
+			if (options.SheetWidth.HasValue && options.SheetWidth.Value <= 0)
 				throw new ParseException("Sheet width must be greater than 0.");
-			if (requestedHeight.HasValue && requestedHeight.Value <= 0)
+			if (options.SheetHeight.HasValue && options.SheetHeight.Value <= 0)
 				throw new ParseException("Sheet height must be greater than 0.");
-
-			var columns = Settings.Columns;
-			var rows = Settings.Rows;
-			var headerHeight = Settings.HasHeader ? ContactSheetMaker.HeaderHeight : 0;
-			var thumbnailAspect = Settings.ThumbnailAspect;
-			int cellWidth;
-			int cellHeight;
-
-			if (requestedWidth.HasValue && requestedHeight.HasValue) {
-				// Fit a sheet with the requested thumbnail aspect ratio inside the requested rectangle.
-				var availableHeight = requestedHeight.Value - headerHeight;
-				if (requestedWidth.Value < columns || availableHeight < rows)
-					throw new ParseException("Sheet dimensions are too small for the grid.");
-				var maxCellWidth = (double)requestedWidth.Value / columns;
-				var maxCellHeight = (double)availableHeight / rows;
-				var maxWidthInt = (int)Math.Floor(maxCellWidth);
-				var maxHeightInt = (int)Math.Floor(maxCellHeight);
-				if (maxCellWidth / maxCellHeight > thumbnailAspect) {
-					cellHeight = maxHeightInt;
-					cellWidth = Math.Min(maxWidthInt, Math.Max(1, (int)Math.Round(cellHeight * thumbnailAspect)));
-				}
-				else {
-					cellWidth = maxWidthInt;
-					cellHeight = Math.Min(maxHeightInt, Math.Max(1, (int)Math.Round(cellWidth / thumbnailAspect)));
-				}
-			}
-			else if (requestedHeight.HasValue) {
-				var availableHeight = requestedHeight.Value - headerHeight;
-				if (availableHeight < rows)
-					throw new ParseException("Sheet height is too small for the number of rows.");
-				cellHeight = availableHeight / rows;
-				cellWidth = Math.Max(1, (int)Math.Round(cellHeight * thumbnailAspect));
-			}
-			else {
-				var width = requestedWidth ?? 1920;
-				if (width < columns)
-					throw new ParseException("Sheet width is too small for the number of columns.");
-				cellWidth = width / columns;
-				cellHeight = Math.Max(1, (int)Math.Round(cellWidth / thumbnailAspect));
-			}
-
-			Settings.SheetWidth = columns * cellWidth;
-			Settings.SheetHeight = rows * cellHeight + headerHeight;
+			Settings.RequestedSheetWidth = options.SheetWidth;
+			Settings.RequestedSheetHeight = options.SheetHeight;
 		}
 
 		static void EnsureFFFilesExist() {

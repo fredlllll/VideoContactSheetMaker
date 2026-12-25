@@ -4,9 +4,9 @@ namespace VideoContactSheetMaker {
 	class SheetSettings {
 		public int Rows { get; set; } = 4;
 		public int Columns { get; set; } = 5;
-		public int SheetWidth { get; set; } = 1920;
-		public int SheetHeight { get; set; } = 1080;
-		public double ThumbnailAspect { get; set; } = 16.0 / 9.0;
+		public int? RequestedSheetWidth { get; set; }
+		public int? RequestedSheetHeight { get; set; }
+		public double? ThumbnailAspect { get; set; }
 		public CustomFonts Font { get; set; } = CustomFonts.Roboto;
 		public int FontHeaderColumnWidth { get; set; } = 15;
 		public SKColor BackgroundColor { get; set; } = new SKColor(36, 36, 36);

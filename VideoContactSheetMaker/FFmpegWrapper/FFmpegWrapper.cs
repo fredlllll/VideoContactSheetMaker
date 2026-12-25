@@ -17,7 +17,7 @@ namespace VideoContactSheetMaker.FFmpegWrapper
             {
                 Seek = frameTime,
                 OutputFormat = "mjpeg",
-                VideoFrameSize = $"-vf scale={width}:{height}",
+				VideoFrameSize = $"-vf scale={width}:{height}:force_original_aspect_ratio=decrease",
             };
 
             return RunFFmpeg(inputFile, settings);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Xml.XPath;
 
 namespace VideoContactSheetMaker.FFProbeWrapper
@@ -53,6 +54,15 @@ namespace VideoContactSheetMaker.FFProbeWrapper
                 ChannelLayout = xpathNavigator.SelectSingleNode(XPathPrefix + "/@channel_layout")?.Value;
                 BitRate = ParseLong(xpathNavigator.SelectSingleNode(XPathPrefix + "/@bit_rate")?.Value);
 
+                var rotationValue = xpathNavigator.SelectSingleNode(XPathPrefix + "/side_data_list/side_data/@rotation")?.Value;
+                if (string.IsNullOrEmpty(rotationValue))
+                    rotationValue = xpathNavigator.SelectSingleNode(XPathPrefix + "/side_data_list/side_data/side_datum[@key='rotation']/@value")?.Value;
+                if (string.IsNullOrEmpty(rotationValue))
+                    rotationValue = xpathNavigator.SelectSingleNode(XPathPrefix + "/tags/tag[@key='rotate']/@value")?.Value;
+                if (!string.IsNullOrEmpty(rotationValue)
+                    && double.TryParse(rotationValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var rotation))
+                    Rotation = rotation;
+
                 var attrValue = xpathNavigator.SelectSingleNode(XPathPrefix + "/@r_frame_rate")?.Value;
                 if (string.IsNullOrEmpty(attrValue))
                 {
@@ -90,6 +100,19 @@ namespace VideoContactSheetMaker.FFProbeWrapper
 			public int Width { get; }
             
 			public int Height { get; }
+
+			public double Rotation { get; }
+
+			private bool IsQuarterTurn {
+				get {
+					var degrees = ((int)Math.Round(Rotation) % 360 + 360) % 360;
+					return degrees == 90 || degrees == 270;
+				}
+			}
+
+			public int DisplayWidth => IsQuarterTurn ? Height : Width;
+
+			public int DisplayHeight => IsQuarterTurn ? Width : Height;
             
 			public int SampleRate { get; }
             

@@ -32,8 +32,8 @@ Available commands:
   --rows N                          Optional: Number of rows in the grid (default: 4)
   --columns N                       Optional: Number of columns in the grid (default: 5)
   --sheet-width N                   Optional: Width of the output contact sheet in pixels (default: 1920)
-  --sheet-height N                  Optional: Height of the output contact sheet in pixels (inferred if omitted; when both are given the sheet is fitted inside without stretching)
-  --thumbnail-aspect W:H            Optional: Thumbnail aspect ratio (default: 16:9)
+  --sheet-height N                  Optional: Height of the output contact sheet in pixels (inferred from the video aspect ratio if omitted; when both are given the sheet is fitted inside without stretching)
+  --thumbnail-aspect W:H            Optional: Override for the thumbnail aspect ratio (default: follow each video's aspect ratio)
   --font NAME                       Optional: Font: MonoFonto, NeoLetters, Absender, FuturistFixed, Roboto (default: Roboto)
   --font-header-column-width N      Optional: Padding width for header labels (default: 15)
   --background-color #RRGGBB[AA]    Optional: Sheet background color (default: #242424)
@@ -51,7 +51,7 @@ VideoContactSheetMaker -i "C:\Videos\sample.mp4" --rows 2 --columns 3 --sheet-wi
 VideoContactSheetMaker -i "C:\Videos\sample.mp4" --columns 2 --rows 12 --font MonoFonto --background-color "#000000" --no-header --no-advertisement --thumbnail-aspect 950:540
 ```
 
-Colors use `#RRGGBB` or `#RRGGBBAA`. The `--thumbnail-aspect` option accepts `WIDTH:HEIGHT`.
+Colors use `#RRGGBB` or `#RRGGBBAA`. By default each video's own resolution/aspect ratio determines the thumbnail shape and sheet height; `--thumbnail-aspect WIDTH:HEIGHT` can override it deliberately.
 
 # Screenshots
 Screenshots from the older built-in profiles are kept in `VideoContactSheetMaker/Examples`.

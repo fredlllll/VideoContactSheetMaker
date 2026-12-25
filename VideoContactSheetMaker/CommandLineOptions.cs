@@ -21,10 +21,10 @@ namespace VideoContactSheetMaker {
 		[Option("sheet-width", HelpText = "Width of the output contact sheet in pixels (default: 1920 when neither sheet dimension is specified).")]
 		public int? SheetWidth { get; set; }
 
-		[Option("sheet-height", HelpText = "Height of the output contact sheet in pixels. Inferred if omitted.")]
+		[Option("sheet-height", HelpText = "Height of the output contact sheet in pixels. Inferred from the video aspect ratio if omitted.")]
 		public int? SheetHeight { get; set; }
 
-		[Option("thumbnail-aspect", HelpText = "Thumbnail aspect ratio as WIDTH:HEIGHT (default: 16:9).")]
+		[Option("thumbnail-aspect", HelpText = "Optional override for thumbnail aspect ratio as WIDTH:HEIGHT. By default each video's aspect ratio is used.")]
 		public string ThumbnailAspect { get; set; }
 
 		[Option("font", HelpText = "Font to use: MonoFonto, NeoLetters, Absender, FuturistFixed or Roboto (default: Roboto).")]

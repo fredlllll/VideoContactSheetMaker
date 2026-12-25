@@ -91,15 +91,20 @@ namespace VideoContactSheetMaker {
 
 			var columns = Settings.Columns;
 			var rows = Settings.Rows;
-			var headerHeight = Settings.HasHeader ? HeaderHeight : 0;
-			var columnEdges = BuildEdges(0, Settings.SheetWidth, columns);
-			var rowEdges = BuildEdges(headerHeight, Settings.SheetHeight - headerHeight, rows);
 
 			foreach (var f in InputFiles) {
 				var st = Stopwatch.StartNew();
 				Console.WriteLine($"Processing '{f.Filename}'...");
 				var ffProbe = new FFProbeWrapper.FFProbeWrapper();
 				var mediaInfo = ffProbe.GetMediaInfo(f.File);
+				var videoStream = GetVideoStream(mediaInfo);
+				var thumbnailAspect = Settings.ThumbnailAspect
+					?? (double)videoStream.DisplayWidth / videoStream.DisplayHeight;
+				var layout = SheetLayout.Calculate(rows, columns, Settings.HasHeader, thumbnailAspect,
+					Settings.RequestedSheetWidth, Settings.RequestedSheetHeight);
+				var headerHeight = Settings.HasHeader ? HeaderHeight : 0;
+				var columnEdges = BuildEdges(0, layout.Width, columns);
+				var rowEdges = BuildEdges(headerHeight, layout.Height - headerHeight, rows);
 
 				var thumbnails = new byte[TotalThumbnails][];
 				var position = 0f;
@@ -113,10 +118,10 @@ namespace VideoContactSheetMaker {
 					thumbnails[i] = ffMpeg.GetVideoThumbnail(f.File, position, cellWidth, cellHeight);
 				}
 
-				var imageInfo = new SKImageInfo(Settings.SheetWidth, Settings.SheetHeight);
+				var imageInfo = new SKImageInfo(layout.Width, layout.Height);
 				using (var surface = SKSurface.Create(imageInfo)) {
 					if (surface == null)
-						throw new InvalidOperationException($"Unable to create an image surface of {Settings.SheetWidth}x{Settings.SheetHeight}.");
+						throw new InvalidOperationException($"Unable to create an image surface of {layout.Width}x{layout.Height}.");
 					var canvas = surface.Canvas;
 					canvas.Clear(Settings.BackgroundColor);
 
@@ -126,7 +131,7 @@ namespace VideoContactSheetMaker {
 							string text =
 								$@"{$"{"File Name: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {f.Filename}"}
  {$"{"File Size: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {Utils.BytesToString(f.FileSize)}"} ({f.FileSize:N0} bytes)
- {$"{"Resolution: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {mediaInfo.Streams[0].Width}x{mediaInfo.Streams[0].Height}"}
+ {$"{"Resolution: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {videoStream.DisplayWidth}x{videoStream.DisplayHeight}"}
  {$"{"Duration: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {mediaInfo.Duration.TrimMiliseconds()}"}";
 							DrawMultilineText(canvas, text, font, textPaint, 7, 7);
 							if (Settings.ShowAdvertisement) {
@@ -136,10 +141,10 @@ namespace VideoContactSheetMaker {
 									var bigWidth = bigFont.MeasureText(AdvertisementText, textPaint);
 									var bigHeight = GetLineHeight(bigFont);
 									DrawTextLine(canvas, AdvertisementText, bigFont, textPaint,
-										Settings.SheetWidth - bigWidth - 3, 7);
+										layout.Width - bigWidth - 3, 7);
 									var subWidth = font.MeasureText(AdvertisementSubText, textPaint);
 									DrawTextLine(canvas, AdvertisementSubText, font, textPaint,
-										Settings.SheetWidth - subWidth - 3, 7 + bigHeight + 3);
+										layout.Width - subWidth - 3, 7 + bigHeight + 3);
 								}
 							}
 						}
@@ -158,7 +163,9 @@ namespace VideoContactSheetMaker {
 								if (thumbnail == null)
 									throw new InvalidOperationException("Unable to decode thumbnail image.");
 								var sampling = new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None);
-								canvas.DrawImage(thumbnail, currentWidth, currentHeight, sampling, null);
+								var imageX = currentWidth + (cellWidth - thumbnail.Width) / 2f;
+								var imageY = currentHeight + (cellHeight - thumbnail.Height) / 2f;
+								canvas.DrawImage(thumbnail, imageX, imageY, sampling, null);
 							}
 
 							if (Settings.ShowTimeStamp) {
@@ -187,6 +194,23 @@ namespace VideoContactSheetMaker {
 					Console.WriteLine($"'{outputFile}' created in {st.Elapsed}");
 				}
 			}
+		}
+
+		static FFProbeWrapper.MediaInfo.StreamInfo GetVideoStream(FFProbeWrapper.MediaInfo mediaInfo) {
+			if (mediaInfo?.Streams == null || mediaInfo.Streams.Length == 0)
+				throw new InvalidOperationException("No streams found in media file.");
+			FFProbeWrapper.MediaInfo.StreamInfo fallback = null;
+			foreach (var stream in mediaInfo.Streams) {
+				if (stream.Width <= 0 || stream.Height <= 0)
+					continue;
+				if (fallback == null)
+					fallback = stream;
+				if (string.Equals(stream.CodecType, "video", StringComparison.OrdinalIgnoreCase))
+					return stream;
+			}
+			if (fallback != null)
+				return fallback;
+			throw new InvalidOperationException("No video stream with valid dimensions found in media file.");
 		}
 	}
 }

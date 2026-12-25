@@ -26,7 +26,7 @@ namespace VideoContactSheetMaker {
 			new HelpInfo("--columns", "N", "Optional: Number of columns in the grid (default: 5)"),
 			new HelpInfo("--sheet-width", "N", "Optional: Width of the output contact sheet in pixels (default: 1920)"),
 			new HelpInfo("--sheet-height", "N", "Optional: Height of the output contact sheet in pixels (inferred if omitted; both given fits inside without stretching)"),
-			new HelpInfo("--thumbnail-aspect", "W:H", "Optional: Thumbnail aspect ratio (default: 16:9)"),
+			new HelpInfo("--thumbnail-aspect", "W:H", "Optional: Override thumbnail aspect ratio (default: follow each video's aspect ratio)"),
 			new HelpInfo("--font", "NAME", "Optional: Font: MonoFonto, NeoLetters, Absender, FuturistFixed, Roboto (default: Roboto)"),
 			new HelpInfo("--font-header-column-width", "N", "Optional: Padding width for header labels (default: 15)"),
 			new HelpInfo("--background-color", "#RRGGBB[AA]", "Optional: Sheet background color (default: #242424)"),
