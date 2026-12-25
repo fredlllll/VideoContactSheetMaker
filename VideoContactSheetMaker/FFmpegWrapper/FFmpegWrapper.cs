@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 
 namespace VideoContactSheetMaker.FFmpegWrapper
 {
@@ -13,14 +14,25 @@ namespace VideoContactSheetMaker.FFmpegWrapper
         public byte[] GetVideoThumbnail(string inputFile, float frameTime, int width = -1, int height = -1)
         {
             InputFile = inputFile;
-            var settings = new FFmpegSettings
-            {
-                Seek = frameTime,
-                OutputFormat = "mjpeg",
-				VideoFrameSize = $"-vf scale={width}:{height}:force_original_aspect_ratio=decrease",
-            };
-
-            return RunFFmpeg(inputFile, settings);
+            var attemptTime = frameTime;
+            byte[] data = null;
+            for (var attempt = 0; attempt < 5; attempt++) {
+                var settings = new FFmpegSettings
+                {
+                    Seek = attemptTime,
+                    OutputFormat = "mjpeg",
+                    VideoFrameSize = $"-vf scale={width}:{height}:force_original_aspect_ratio=decrease",
+                };
+                data = RunFFmpeg(inputFile, settings);
+                if (data.Length > 0)
+                    return data;
+                if (attemptTime <= 0f)
+                    break;
+                // Some containers report a duration longer than their video stream (e.g. audio tail).
+                // Fall back to earlier timestamps, then to the first frame.
+                attemptTime = attemptTime > 0.1f ? attemptTime * 0.5f : 0f;
+            }
+            throw new InvalidOperationException($"FFMpeg produced no image for '{inputFile}' at {frameTime.ToString("0.###", CultureInfo.InvariantCulture)}s.");
         }
 
         void WaitFFMpegProcessForExit()
@@ -74,15 +86,33 @@ namespace VideoContactSheetMaker.FFmpegWrapper
                 {
                     throw new FFMpegException(-1, "FFMpeg process was aborted");
                 }
-
+                var process = FFMpegProcess;
 
                 var ms = new MemoryStream();
-                //start reading here, otherwise the streams fill up and ffmpeg will block forever
-                var imgDataTask = FFMpegProcess.StandardOutput.BaseStream.CopyToAsync(ms);
-
-                WaitFFMpegProcessForExit();
-
-                imgDataTask.Wait(1000);
+                var timedOut = 0;
+                using (new Timer(_ => {
+                    if (Interlocked.Exchange(ref timedOut, 1) == 0) {
+                        try {
+                            if (!process.HasExited)
+                                process.Kill();
+                        }
+                        catch (Exception) {
+                        }
+                    }
+                }, null, ExecutionTimeout, Timeout.InfiniteTimeSpan)) {
+                    // Read synchronously until ffmpeg closes stdout. Waiting on an async copy with a short
+                    // timeout raced under parallel load and could yield an empty or partial buffer.
+                    process.StandardOutput.BaseStream.CopyTo(ms);
+                    if (!process.WaitForExit((int)ExecutionTimeout.TotalMilliseconds)) {
+                        try { if (!process.HasExited) process.Kill(); } catch (Exception) { }
+                        throw new FFMpegException(-2,
+                            string.Format(Properties.Resources.FFMpegTimeoutFile, InputFile));
+                    }
+                }
+                if (timedOut != 0) {
+                    throw new FFMpegException(-2,
+                        string.Format(Properties.Resources.FFMpegTimeoutFile, InputFile));
+                }
                 data = ms.ToArray();
 
                 FFMpegProcess?.Close();
