@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Net;
+using System.Net.Http;
 
 namespace VideoContactSheetMaker {
 
@@ -11,6 +11,8 @@ namespace VideoContactSheetMaker {
 	}
 
 	class InputFile {
+		private static readonly HttpClient Http = new HttpClient();
+
 		public InputFile(string input, InputFileType type) {
 
 			File = input;
@@ -23,12 +25,11 @@ namespace VideoContactSheetMaker {
 			if (Type == InputFileType.Url) {
 				try {
 					//Try getting file size
-					var req = (HttpWebRequest)WebRequest.Create(input);
-					req.Method = "HEAD";
-					using (var resp = (HttpWebResponse)req.GetResponse()) {
-						FileSize = resp.ContentLength;
+					using (var req = new HttpRequestMessage(HttpMethod.Head, input))
+					using (var resp = Http.Send(req)) {
+						if (resp.IsSuccessStatusCode)
+							FileSize = resp.Content.Headers.ContentLength ?? 0;
 					}
-
 				}
 				catch {
 					FileSize = 0;
