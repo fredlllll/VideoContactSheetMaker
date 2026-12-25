@@ -53,5 +53,8 @@ namespace VideoContactSheetMaker {
 
 		[Option("overwrite", HelpText = "Regenerate and overwrite output files that already exist (default: skip existing).")]
 		public bool Overwrite { get; set; }
+
+		[Option('v', "version", HelpText = "Print the program version.")]
+		public bool Version { get; set; }
 	}
 }

@@ -8,10 +8,11 @@ Video Contact Sheet Maker is a cross-platform software to create contact sheets 
 - Portable
 
 # Requirements
-FFmpeg and FFprobe is required.
+FFmpeg and FFprobe are required. They are not bundled with VideoContactSheetMaker.
+Install them and make sure `ffmpeg` and `ffprobe` are available on the `PATH` environment variable. You can also place the executables next to `VideoContactSheetMaker` or in a `bin` folder beside it.
 
 #### Windows user:
-It's already included.
+Download FFmpeg from https://ffmpeg.org/download.html, extract it, and add the folder containing `ffmpeg.exe` and `ffprobe.exe` to your `PATH` environment variable.
 
 #### Linux user:
 Install latest ffmpeg and ffprobe the usual way and verify PATH environment variable is set. A usual way could be:
@@ -19,6 +20,21 @@ Install latest ffmpeg and ffprobe the usual way and verify PATH environment vari
 ```
 sudo apt-get update
 sudo apt-get install ffmpeg
+```
+
+#### macOS user:
+Install FFmpeg with Homebrew and verify PATH environment variable is set:
+
+```
+brew install ffmpeg
+```
+
+Alternatively, download FFmpeg from https://ffmpeg.org/download.html, extract it, and add the folder containing `ffmpeg` and `ffprobe` to your `PATH`.
+
+If the extracted `VideoContactSheetMaker` binary is not executable, run:
+
+```
+chmod +x VideoContactSheetMaker
 ```
 
 # How to use:
@@ -43,6 +59,7 @@ Available commands:
   --no-timestamps                   Optional: Do not overlay timestamps on thumbnails
   --no-advertisement                Optional: Do not draw the advertisement text in the header
   --overwrite                       Optional: Regenerate and overwrite output files that already exist (default: skip existing)
+  -v, --version                     Optional: Print the program version
 
 Examples:
 VideoContactSheetMaker -i "C:\Videos\sample.mp4"

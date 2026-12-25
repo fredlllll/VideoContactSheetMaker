@@ -36,6 +36,7 @@ namespace VideoContactSheetMaker {
 			new HelpInfo("--no-timestamps", string.Empty, "Optional: Do not overlay timestamps on thumbnails"),
 			new HelpInfo("--no-advertisement", string.Empty, "Optional: Do not draw the advertisement text in the header"),
 			new HelpInfo("--overwrite", string.Empty, "Optional: Regenerate and overwrite output files that already exist (default: skip existing)"),
+			new HelpInfo("-v, --version", string.Empty, "Optional: Print the program version"),
 		};
 
 		public static void PrintParserHelp<T>(ParserResult<T> result) {
