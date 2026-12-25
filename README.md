@@ -6,6 +6,9 @@ Video Contact Sheet Maker is a cross-platform software to create contact sheets 
 - Customizable via command-line options
 - Batch mode
 - Portable
+- Self-contained and framework-dependent builds
+
+The self-contained builds include the .NET runtime. The framework-dependent builds are smaller but require the .NET 10 runtime to be installed.
 
 # Requirements
 FFmpeg and FFprobe are required. They are not bundled with VideoContactSheetMaker.
