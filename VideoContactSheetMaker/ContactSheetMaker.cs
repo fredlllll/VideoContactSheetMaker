@@ -93,6 +93,12 @@ namespace VideoContactSheetMaker {
 			var rows = Settings.Rows;
 
 			foreach (var f in InputFiles) {
+				var outputFile = Utils.SafePathCombine(string.IsNullOrEmpty(OutputFolder) ? (f.Type == InputFileType.Url ? Utils.CurrentDirectory : System.IO.Path.GetDirectoryName(f.File)) : OutputFolder,
+					f.FilenameWithoutExtension + ".jpg");
+				if (!Settings.Overwrite && System.IO.File.Exists(outputFile)) {
+					Console.WriteLine($"Skipping '{f.Filename}' ('{outputFile}' already exists).");
+					continue;
+				}
 				var st = Stopwatch.StartNew();
 				Console.WriteLine($"Processing '{f.Filename}'...");
 				var ffProbe = new FFProbeWrapper.FFProbeWrapper();
@@ -183,8 +189,6 @@ namespace VideoContactSheetMaker {
 						}
 					}
 
-					var outputFile = Utils.SafePathCombine(string.IsNullOrEmpty(OutputFolder) ? (f.Type == InputFileType.Url ? Utils.CurrentDirectory : System.IO.Path.GetDirectoryName(f.File)) : OutputFolder,
-						f.FilenameWithoutExtension + ".jpg");
 					using (var img = surface.Snapshot())
 					using (var data = img.Encode(SKEncodedImageFormat.Jpeg, 100))
 					using (var output = System.IO.File.Create(outputFile)) {

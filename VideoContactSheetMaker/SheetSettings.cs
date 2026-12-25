@@ -15,5 +15,6 @@ namespace VideoContactSheetMaker {
 		public bool HasHeader { get; set; } = true;
 		public bool ShowTimeStamp { get; set; } = true;
 		public bool ShowAdvertisement { get; set; } = true;
+		public bool Overwrite { get; set; }
 	}
 }

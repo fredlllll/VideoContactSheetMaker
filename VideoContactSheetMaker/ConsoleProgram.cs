@@ -45,6 +45,7 @@ namespace VideoContactSheetMaker {
 
 		void ApplyOptions(CommandLineOptions options) {
 			Recursive = options.Recursive;
+			Settings.Overwrite = options.Overwrite;
 
 			if (options.Columns.HasValue) {
 				if (options.Columns.Value <= 0)

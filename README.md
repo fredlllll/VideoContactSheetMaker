@@ -42,6 +42,7 @@ Available commands:
   --no-header                       Optional: Do not draw the header (file info and advertisement)
   --no-timestamps                   Optional: Do not overlay timestamps on thumbnails
   --no-advertisement                Optional: Do not draw the advertisement text in the header
+  --overwrite                       Optional: Regenerate and overwrite output files that already exist (default: skip existing)
 
 Examples:
 VideoContactSheetMaker -i "C:\Videos\sample.mp4"
@@ -52,6 +53,8 @@ VideoContactSheetMaker -i "C:\Videos\sample.mp4" --columns 2 --rows 12 --font Mo
 ```
 
 Colors use `#RRGGBB` or `#RRGGBBAA`. By default each video's own resolution/aspect ratio determines the thumbnail shape and sheet height; `--thumbnail-aspect WIDTH:HEIGHT` can override it deliberately.
+
+Existing `.jpg` output files are skipped by default. Pass `--overwrite` to regenerate and replace them.
 
 # Screenshots
 Screenshots from the older built-in profiles are kept in `VideoContactSheetMaker/Examples`.

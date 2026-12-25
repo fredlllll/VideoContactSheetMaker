@@ -50,5 +50,8 @@ namespace VideoContactSheetMaker {
 
 		[Option("no-advertisement", HelpText = "Do not draw the advertisement text in the header.")]
 		public bool NoAdvertisement { get; set; }
+
+		[Option("overwrite", HelpText = "Regenerate and overwrite output files that already exist (default: skip existing).")]
+		public bool Overwrite { get; set; }
 	}
 }
