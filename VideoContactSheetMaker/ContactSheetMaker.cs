@@ -129,7 +129,7 @@ namespace VideoContactSheetMaker {
 						using (var font = CreateFont(TextFonts[Settings.Font], 16))
 						using (var textPaint = new SKPaint { IsAntialias = true, Color = Settings.HeaderTextColor }) {
 							string text =
-								$@"{$"{"File Name: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {f.Filename}"}
+								$@" {$"{"File Name: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {f.Filename}"}
  {$"{"File Size: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {Utils.BytesToString(f.FileSize)}"} ({f.FileSize:N0} bytes)
  {$"{"Resolution: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {videoStream.DisplayWidth}x{videoStream.DisplayHeight}"}
  {$"{"Duration: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {mediaInfo.Duration.TrimMiliseconds()}"}";
