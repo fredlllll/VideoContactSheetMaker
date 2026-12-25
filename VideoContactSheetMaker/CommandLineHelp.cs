@@ -20,9 +20,21 @@ namespace VideoContactSheetMaker {
 
 		static readonly HelpInfo[] helpInfos = {
 			new HelpInfo("-i", Properties.Resources.Path, Properties.Resources.IncludeAFileOrFolder),
-			new HelpInfo("-p", Properties.Resources.Path, Properties.Resources.ProfilePath),
 			new HelpInfo("-r", string.Empty, Properties.Resources.RecursiveAppliesToIncludedFolders),
 			new HelpInfo("-o", Properties.Resources.Path, Properties.Resources.OutputFolder),
+			new HelpInfo("--rows", "N", "Optional: Number of rows in the grid (default: 4)"),
+			new HelpInfo("--columns", "N", "Optional: Number of columns in the grid (default: 5)"),
+			new HelpInfo("--sheet-width", "N", "Optional: Width of the output contact sheet in pixels (default: 1920)"),
+			new HelpInfo("--sheet-height", "N", "Optional: Height of the output contact sheet in pixels (inferred if omitted; both given fits inside without stretching)"),
+			new HelpInfo("--thumbnail-aspect", "W:H", "Optional: Thumbnail aspect ratio (default: 16:9)"),
+			new HelpInfo("--font", "NAME", "Optional: Font: MonoFonto, NeoLetters, Absender, FuturistFixed, Roboto (default: Roboto)"),
+			new HelpInfo("--font-header-column-width", "N", "Optional: Padding width for header labels (default: 15)"),
+			new HelpInfo("--background-color", "#RRGGBB[AA]", "Optional: Sheet background color (default: #242424)"),
+			new HelpInfo("--header-text-color", "#RRGGBB[AA]", "Optional: Header text color (default: #FFFFFF)"),
+			new HelpInfo("--overlay-text-color", "#RRGGBB[AA]", "Optional: Timestamp overlay color (default: #FFFFFF)"),
+			new HelpInfo("--no-header", string.Empty, "Optional: Do not draw the header"),
+			new HelpInfo("--no-timestamps", string.Empty, "Optional: Do not overlay timestamps on thumbnails"),
+			new HelpInfo("--no-advertisement", string.Empty, "Optional: Do not draw the advertisement text in the header"),
 		};
 
 		public static void PrintParserHelp<T>(ParserResult<T> result) {
@@ -41,9 +53,9 @@ namespace VideoContactSheetMaker {
 			Console.WriteLine();
 			foreach (var info in helpInfos) {
 				var arg = info.Option;
-				if (info.Args != null)
+				if (!string.IsNullOrEmpty(info.Args))
 					arg = arg + " " + info.Args;
-				Console.WriteLine("  {0,-12}   {1}", arg, string.Format(info.ArgsDescription, PATHS_SEP));
+				Console.WriteLine("  {0,-31} {1}", arg, string.Format(info.ArgsDescription, PATHS_SEP));
 			}
 			Console.WriteLine();
 		}

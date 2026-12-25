@@ -150,15 +150,6 @@
   <data name="OutputFolder" xml:space="preserve">
     <value>Optional: Output folder, by default its the same folder as the file</value>
   </data>
-  <data name="ProfilePath" xml:space="preserve">
-    <value>Optional: Path to profile or a default profile name, otherwise it uses standard profile</value>
-  </data>
-  <data name="MissingArgs" xml:space="preserve">
-    <value>Missing arguments</value>
-  </data>
-  <data name="TheProfilePathIsInvalid" xml:space="preserve">
-    <value>The profile path is invalid</value>
-  </data>
   <data name="MissingOutputFolderArgument" xml:space="preserve">
     <value>Missing output folder argument</value>
   </data>

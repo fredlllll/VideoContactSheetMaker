@@ -8,21 +8,17 @@ namespace VideoContactSheetMaker {
 		private const string AdvertisementText = "VCSM";
 		private const string AdvertisementSubText = "Video Contact Sheet Maker @ github";
 		readonly List<InputFile> InputFiles = new List<InputFile>();
-		private readonly IProfile Profile;
+		private readonly SheetSettings Settings;
 		readonly string OutputFolder;
 
 		internal const int HeaderHeight = 90;
-		private readonly int SheetWidth;
-		private readonly int SheetHeight;
-		private int TotalThumbnails => Profile.Rows * Profile.Columns;
+		private int TotalThumbnails => Settings.Rows * Settings.Columns;
 
 		private readonly Dictionary<CustomFonts, SKTypeface> TextFonts = new Dictionary<CustomFonts, SKTypeface>();
 
-		public ContactSheetMaker(IProfile profile, List<InputFile> includes, bool recursive, string outputPath, int sheetWidth, int sheetHeight) {
-			Profile = profile;
+		public ContactSheetMaker(SheetSettings settings, List<InputFile> includes, bool recursive, string outputPath) {
+			Settings = settings;
 			OutputFolder = outputPath;
-			SheetWidth = sheetWidth;
-			SheetHeight = sheetHeight;
 			InstallFonts();
 			foreach (var s in includes) {
 				switch (s.Type) {
@@ -93,11 +89,11 @@ namespace VideoContactSheetMaker {
 				positionList[i] = 1.0F / (TotalThumbnails + 1);
 			}
 
-			var columns = Profile.Columns;
-			var rows = Profile.Rows;
-			var headerHeight = Profile.HasHeader ? HeaderHeight : 0;
-			var columnEdges = BuildEdges(0, SheetWidth, columns);
-			var rowEdges = BuildEdges(headerHeight, SheetHeight - headerHeight, rows);
+			var columns = Settings.Columns;
+			var rows = Settings.Rows;
+			var headerHeight = Settings.HasHeader ? HeaderHeight : 0;
+			var columnEdges = BuildEdges(0, Settings.SheetWidth, columns);
+			var rowEdges = BuildEdges(headerHeight, Settings.SheetHeight - headerHeight, rows);
 
 			foreach (var f in InputFiles) {
 				var st = Stopwatch.StartNew();
@@ -117,40 +113,40 @@ namespace VideoContactSheetMaker {
 					thumbnails[i] = ffMpeg.GetVideoThumbnail(f.File, position, cellWidth, cellHeight);
 				}
 
-				var imageInfo = new SKImageInfo(SheetWidth, SheetHeight);
+				var imageInfo = new SKImageInfo(Settings.SheetWidth, Settings.SheetHeight);
 				using (var surface = SKSurface.Create(imageInfo)) {
 					if (surface == null)
-						throw new InvalidOperationException($"Unable to create an image surface of {SheetWidth}x{SheetHeight}.");
+						throw new InvalidOperationException($"Unable to create an image surface of {Settings.SheetWidth}x{Settings.SheetHeight}.");
 					var canvas = surface.Canvas;
-					canvas.Clear((SKColor)Profile.BackgroundColor);
+					canvas.Clear(Settings.BackgroundColor);
 
-					if (Profile.HasHeader) {
-						using (var font = CreateFont(TextFonts[Profile.Font], 16))
-						using (var textPaint = new SKPaint { IsAntialias = true, Color = (SKColor)Profile.HeaderTextColor }) {
+					if (Settings.HasHeader) {
+						using (var font = CreateFont(TextFonts[Settings.Font], 16))
+						using (var textPaint = new SKPaint { IsAntialias = true, Color = Settings.HeaderTextColor }) {
 							string text =
-								$@"{$"{"File Name: ".PadRight(Profile.FontHeaderColumnWidth, ' ')} {f.Filename}"}
-{$"{"File Size: ".PadRight(Profile.FontHeaderColumnWidth, ' ')} {Utils.BytesToString(f.FileSize)}"} ({f.FileSize:N0} bytes)
-{$"{"Resolution: ".PadRight(Profile.FontHeaderColumnWidth, ' ')} {mediaInfo.Streams[0].Width}x{mediaInfo.Streams[0].Height}"}
-{$"{"Duration: ".PadRight(Profile.FontHeaderColumnWidth, ' ')} {mediaInfo.Duration.TrimMiliseconds()}"}";
+								$@"{$"{"File Name: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {f.Filename}"}
+ {$"{"File Size: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {Utils.BytesToString(f.FileSize)}"} ({f.FileSize:N0} bytes)
+ {$"{"Resolution: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {mediaInfo.Streams[0].Width}x{mediaInfo.Streams[0].Height}"}
+ {$"{"Duration: ".PadRight(Settings.FontHeaderColumnWidth, ' ')} {mediaInfo.Duration.TrimMiliseconds()}"}";
 							DrawMultilineText(canvas, text, font, textPaint, 7, 7);
-							if (Profile.ShowAdvertisement) {
-								var headerColor = (SKColor)Profile.HeaderTextColor;
+							if (Settings.ShowAdvertisement) {
+								var headerColor = Settings.HeaderTextColor;
 								textPaint.Color = headerColor.WithAlpha((byte)(headerColor.Alpha * 0.7f));
-								using (var bigFont = CreateFont(TextFonts[Profile.Font], 44, true)) {
+								using (var bigFont = CreateFont(TextFonts[Settings.Font], 44, true)) {
 									var bigWidth = bigFont.MeasureText(AdvertisementText, textPaint);
 									var bigHeight = GetLineHeight(bigFont);
 									DrawTextLine(canvas, AdvertisementText, bigFont, textPaint,
-										SheetWidth - bigWidth - 3, 7);
+										Settings.SheetWidth - bigWidth - 3, 7);
 									var subWidth = font.MeasureText(AdvertisementSubText, textPaint);
 									DrawTextLine(canvas, AdvertisementSubText, font, textPaint,
-										SheetWidth - subWidth - 3, 7 + bigHeight + 3);
+										Settings.SheetWidth - subWidth - 3, 7 + bigHeight + 3);
 								}
 							}
 						}
 					}
 
-					using (var timestampFont = CreateFont(TextFonts[Profile.Font], 22, true))
-					using (var overlayPaint = new SKPaint { IsAntialias = true, Color = (SKColor)Profile.OverlayTextColor }) {
+					using (var timestampFont = CreateFont(TextFonts[Settings.Font], 22, true))
+					using (var overlayPaint = new SKPaint { IsAntialias = true, Color = Settings.OverlayTextColor }) {
 						for (int i = 0; i < TotalThumbnails; i++) {
 							var row = i / columns;
 							var column = i % columns;
@@ -165,7 +161,7 @@ namespace VideoContactSheetMaker {
 								canvas.DrawImage(thumbnail, currentWidth, currentHeight, sampling, null);
 							}
 
-							if (Profile.ShowTimeStamp) {
+							if (Settings.ShowTimeStamp) {
 								var timestamp = 0f;
 								for (int j = 0; j <= i; j++)
 									timestamp += positionList[j];

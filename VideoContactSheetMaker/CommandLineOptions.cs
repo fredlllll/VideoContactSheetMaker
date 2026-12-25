@@ -6,19 +6,16 @@ namespace VideoContactSheetMaker {
 		[Option('i', "include", Required = true, HelpText = "Include a file or folder. Can be specified multiple times.")]
 		public IEnumerable<string> Includes { get; set; }
 
-		[Option('p', "profile", HelpText = "Path to profile or a default profile name, otherwise it uses standard profile.")]
-		public string Profile { get; set; }
-
 		[Option('r', "recursive", HelpText = "Recursive, applies to included folders.")]
 		public bool Recursive { get; set; }
 
 		[Option('o', "output", HelpText = "Output folder, by default its the same folder as the file.")]
 		public string OutputFolder { get; set; }
 
-		[Option("columns", HelpText = "Override the number of columns in the grid.")]
+		[Option("columns", HelpText = "Number of columns in the grid (default: 5).")]
 		public int? Columns { get; set; }
 
-		[Option("rows", HelpText = "Override the number of rows in the grid.")]
+		[Option("rows", HelpText = "Number of rows in the grid (default: 4).")]
 		public int? Rows { get; set; }
 
 		[Option("sheet-width", HelpText = "Width of the output contact sheet in pixels (default: 1920 when neither sheet dimension is specified).")]
@@ -26,5 +23,32 @@ namespace VideoContactSheetMaker {
 
 		[Option("sheet-height", HelpText = "Height of the output contact sheet in pixels. Inferred if omitted.")]
 		public int? SheetHeight { get; set; }
+
+		[Option("thumbnail-aspect", HelpText = "Thumbnail aspect ratio as WIDTH:HEIGHT (default: 16:9).")]
+		public string ThumbnailAspect { get; set; }
+
+		[Option("font", HelpText = "Font to use: MonoFonto, NeoLetters, Absender, FuturistFixed or Roboto (default: Roboto).")]
+		public string Font { get; set; }
+
+		[Option("font-header-column-width", HelpText = "Padding width for header labels (default: 15).")]
+		public int? FontHeaderColumnWidth { get; set; }
+
+		[Option("background-color", HelpText = "Sheet background color as #RRGGBB or #RRGGBBAA (default: #242424).")]
+		public string BackgroundColor { get; set; }
+
+		[Option("header-text-color", HelpText = "Header text color as #RRGGBB or #RRGGBBAA (default: #FFFFFF).")]
+		public string HeaderTextColor { get; set; }
+
+		[Option("overlay-text-color", HelpText = "Timestamp overlay color as #RRGGBB or #RRGGBBAA (default: #FFFFFF).")]
+		public string OverlayTextColor { get; set; }
+
+		[Option("no-header", HelpText = "Do not draw the header (file info and advertisement).")]
+		public bool NoHeader { get; set; }
+
+		[Option("no-timestamps", HelpText = "Do not overlay timestamps on thumbnails.")]
+		public bool NoTimeStamps { get; set; }
+
+		[Option("no-advertisement", HelpText = "Do not draw the advertisement text in the header.")]
+		public bool NoAdvertisement { get; set; }
 	}
 }

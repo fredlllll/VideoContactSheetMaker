@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using SkiaSharp;
 
 namespace VideoContactSheetMaker {
 	class ConsoleProgram {
 		readonly List<InputFile> IncludeFolders = new List<InputFile>();
 		bool Recursive;
 		string OutputFolder;
-		int SheetWidth = 1920;
-		int SheetHeight = 1080;
-		IProfile Profile = new DefaultProfile3();
+		readonly SheetSettings Settings = new SheetSettings();
 
 		ContactSheetMaker cs;
 
@@ -39,52 +39,26 @@ namespace VideoContactSheetMaker {
 		}
 
 		void DoWork() {
-			cs = new ContactSheetMaker(Profile, IncludeFolders, Recursive, OutputFolder, SheetWidth, SheetHeight);
+			cs = new ContactSheetMaker(Settings, IncludeFolders, Recursive, OutputFolder);
 			cs.CreateThumbnails();
 		}
 
 		void ApplyOptions(CommandLineOptions options) {
 			Recursive = options.Recursive;
 
-			if (!string.IsNullOrEmpty(options.Profile)) {
-				IProfile profile = null;
-				var profilePath = Path.GetFullPath(options.Profile);
-				if (File.Exists(profilePath)) {
-					try {
-						var x = new System.Xml.Serialization.XmlSerializer(typeof(SerializableProfile));
-						using (var fs = File.OpenRead(profilePath))
-							profile = (SerializableProfile)x.Deserialize(fs);
-					}
-					catch (Exception e) {
-						Console.WriteLine(e);
-						throw new ParseException(Properties.Resources.TheProfilePathIsInvalid);
-					}
-				}
-				else {
-					if (options.Profile.Equals("default1", StringComparison.OrdinalIgnoreCase))
-						profile = new DefaultProfile1();
-					else if (options.Profile.Equals("default2", StringComparison.OrdinalIgnoreCase))
-						profile = new DefaultProfile2();
-					else if (options.Profile.Equals("default3", StringComparison.OrdinalIgnoreCase))
-						profile = new DefaultProfile3();
-					else
-						throw new ParseException(Properties.Resources.TheProfilePathIsInvalid);
-				}
-				Profile = profile ?? new DefaultProfile1();
-			}
-
 			if (options.Columns.HasValue) {
 				if (options.Columns.Value <= 0)
 					throw new ParseException("Columns must be greater than 0.");
-				Profile.Columns = options.Columns.Value;
+				Settings.Columns = options.Columns.Value;
 			}
 
 			if (options.Rows.HasValue) {
 				if (options.Rows.Value <= 0)
 					throw new ParseException("Rows must be greater than 0.");
-				Profile.Rows = options.Rows.Value;
+				Settings.Rows = options.Rows.Value;
 			}
 
+			ApplyStyleOptions(options);
 			CalculateSheetLayout(options.SheetWidth, options.SheetHeight);
 
 			if (!string.IsNullOrEmpty(options.OutputFolder)) {
@@ -111,35 +85,94 @@ namespace VideoContactSheetMaker {
 			}
 		}
 
+		void ApplyStyleOptions(CommandLineOptions options) {
+			if (!string.IsNullOrEmpty(options.ThumbnailAspect))
+				Settings.ThumbnailAspect = ParseAspect(options.ThumbnailAspect);
+
+			if (!string.IsNullOrEmpty(options.Font)) {
+				if (!Enum.TryParse(options.Font, true, out CustomFonts font)
+					|| !Enum.IsDefined(typeof(CustomFonts), font))
+					throw new ParseException($"Unknown font '{options.Font}'. Valid fonts: {string.Join(", ", Enum.GetNames(typeof(CustomFonts)))}.");
+				Settings.Font = font;
+			}
+
+			if (options.FontHeaderColumnWidth.HasValue) {
+				if (options.FontHeaderColumnWidth.Value < 0)
+					throw new ParseException("Font header column width must be 0 or greater.");
+				Settings.FontHeaderColumnWidth = options.FontHeaderColumnWidth.Value;
+			}
+
+			if (!string.IsNullOrEmpty(options.BackgroundColor))
+				Settings.BackgroundColor = ParseColor(options.BackgroundColor, "--background-color");
+			if (!string.IsNullOrEmpty(options.HeaderTextColor))
+				Settings.HeaderTextColor = ParseColor(options.HeaderTextColor, "--header-text-color");
+			if (!string.IsNullOrEmpty(options.OverlayTextColor))
+				Settings.OverlayTextColor = ParseColor(options.OverlayTextColor, "--overlay-text-color");
+
+			Settings.HasHeader = !options.NoHeader;
+			Settings.ShowTimeStamp = !options.NoTimeStamps;
+			Settings.ShowAdvertisement = !options.NoAdvertisement;
+		}
+
+		static double ParseAspect(string value) {
+			var parts = value.Split(':');
+			if (parts.Length != 2
+				|| !double.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var width)
+				|| !double.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var height)
+				|| !(width > 0) || !(height > 0)
+				|| double.IsInfinity(width) || double.IsInfinity(height))
+				throw new ParseException($"Invalid thumbnail aspect ratio '{value}'. Expected WIDTH:HEIGHT with positive numbers, for example 16:9.");
+			return width / height;
+		}
+
+		static SKColor ParseColor(string value, string optionName) {
+			var hex = value.Trim();
+			if (hex.StartsWith("#"))
+				hex = hex.Substring(1);
+			if ((hex.Length != 6 && hex.Length != 8)
+				|| !uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgba))
+				throw new ParseException($"Invalid color '{value}' for {optionName}. Expected #RRGGBB or #RRGGBBAA.");
+			if (hex.Length == 6)
+				return new SKColor((byte)((rgba >> 16) & 0xFF), (byte)((rgba >> 8) & 0xFF), (byte)(rgba & 0xFF));
+			return new SKColor((byte)((rgba >> 24) & 0xFF), (byte)((rgba >> 16) & 0xFF), (byte)((rgba >> 8) & 0xFF), (byte)(rgba & 0xFF));
+		}
+
 		void CalculateSheetLayout(int? requestedWidth, int? requestedHeight) {
-			if (Profile.Columns <= 0)
+			if (Settings.Columns <= 0)
 				throw new ParseException("Columns must be greater than 0.");
-			if (Profile.Rows <= 0)
+			if (Settings.Rows <= 0)
 				throw new ParseException("Rows must be greater than 0.");
-			if (Profile.ThumbnailWidth <= 0 || Profile.ThumbnailHeight <= 0)
-				throw new ParseException("Thumbnail dimensions in the profile must be greater than 0.");
+			if (Settings.ThumbnailAspect <= 0)
+				throw new ParseException("Thumbnail aspect ratio must be greater than 0.");
 			if (requestedWidth.HasValue && requestedWidth.Value <= 0)
 				throw new ParseException("Sheet width must be greater than 0.");
 			if (requestedHeight.HasValue && requestedHeight.Value <= 0)
 				throw new ParseException("Sheet height must be greater than 0.");
 
-			var columns = Profile.Columns;
-			var rows = Profile.Rows;
-			var headerHeight = Profile.HasHeader ? ContactSheetMaker.HeaderHeight : 0;
-			var thumbnailAspect = (double)Profile.ThumbnailWidth / Profile.ThumbnailHeight;
+			var columns = Settings.Columns;
+			var rows = Settings.Rows;
+			var headerHeight = Settings.HasHeader ? ContactSheetMaker.HeaderHeight : 0;
+			var thumbnailAspect = Settings.ThumbnailAspect;
 			int cellWidth;
 			int cellHeight;
 
 			if (requestedWidth.HasValue && requestedHeight.HasValue) {
-				// Fit a sheet with the profile's thumbnail aspect ratio inside the requested rectangle.
+				// Fit a sheet with the requested thumbnail aspect ratio inside the requested rectangle.
 				var availableHeight = requestedHeight.Value - headerHeight;
 				if (requestedWidth.Value < columns || availableHeight < rows)
 					throw new ParseException("Sheet dimensions are too small for the grid.");
 				var maxCellWidth = (double)requestedWidth.Value / columns;
 				var maxCellHeight = (double)availableHeight / rows;
-				var scale = Math.Min(maxCellWidth / Profile.ThumbnailWidth, maxCellHeight / Profile.ThumbnailHeight);
-				cellWidth = Math.Max(1, Math.Min((int)maxCellWidth, (int)Math.Round(Profile.ThumbnailWidth * scale)));
-				cellHeight = Math.Max(1, Math.Min((int)maxCellHeight, (int)Math.Round(Profile.ThumbnailHeight * scale)));
+				var maxWidthInt = (int)Math.Floor(maxCellWidth);
+				var maxHeightInt = (int)Math.Floor(maxCellHeight);
+				if (maxCellWidth / maxCellHeight > thumbnailAspect) {
+					cellHeight = maxHeightInt;
+					cellWidth = Math.Min(maxWidthInt, Math.Max(1, (int)Math.Round(cellHeight * thumbnailAspect)));
+				}
+				else {
+					cellWidth = maxWidthInt;
+					cellHeight = Math.Min(maxHeightInt, Math.Max(1, (int)Math.Round(cellWidth / thumbnailAspect)));
+				}
 			}
 			else if (requestedHeight.HasValue) {
 				var availableHeight = requestedHeight.Value - headerHeight;
@@ -156,8 +189,8 @@ namespace VideoContactSheetMaker {
 				cellHeight = Math.Max(1, (int)Math.Round(cellWidth / thumbnailAspect));
 			}
 
-			SheetWidth = columns * cellWidth;
-			SheetHeight = rows * cellHeight + headerHeight;
+			Settings.SheetWidth = columns * cellWidth;
+			Settings.SheetHeight = rows * cellHeight + headerHeight;
 		}
 
 		static void EnsureFFFilesExist() {

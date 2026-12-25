@@ -124,15 +124,6 @@ namespace VideoContactSheetMaker.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Missing arguments.
-        /// </summary>
-        internal static string MissingArgs {
-            get {
-                return ResourceManager.GetString("MissingArgs", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Missing {0} file.
         /// </summary>
         internal static string MissingFile {
@@ -187,15 +178,6 @@ namespace VideoContactSheetMaker.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Optional: Path to profile or a default profile name, otherwise it uses standard profile.
-        /// </summary>
-        internal static string ProfilePath {
-            get {
-                return ResourceManager.GetString("ProfilePath", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Optional: Recursive, applies to included folders.
         /// </summary>
         internal static string RecursiveAppliesToIncludedFolders {
@@ -210,15 +192,6 @@ namespace VideoContactSheetMaker.Properties {
         internal static string ThePathDoesNotExist {
             get {
                 return ResourceManager.GetString("ThePathDoesNotExist", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The profile path is invalid.
-        /// </summary>
-        internal static string TheProfilePathIsInvalid {
-            get {
-                return ResourceManager.GetString("TheProfilePathIsInvalid", resourceCulture);
             }
         }
         
