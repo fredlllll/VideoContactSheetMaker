@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using SkiaSharp;
 
 namespace VideoContactSheetMaker {
@@ -88,6 +89,9 @@ namespace VideoContactSheetMaker {
 			for (var i = 0; i < TotalThumbnails; i++) {
 				positionList[i] = 1.0F / (TotalThumbnails + 1);
 			}
+			var parallelOptions = new ParallelOptions {
+				MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount)
+			};
 
 			var columns = Settings.Columns;
 			var rows = Settings.Rows;
@@ -113,16 +117,20 @@ namespace VideoContactSheetMaker {
 				var rowEdges = BuildEdges(headerHeight, layout.Height - headerHeight, rows);
 
 				var thumbnails = new byte[TotalThumbnails][];
+				var positions = new float[TotalThumbnails];
 				var position = 0f;
 				for (int i = 0; i < TotalThumbnails; i++) {
+					position += Convert.ToSingle(mediaInfo.Duration.TotalSeconds * positionList[i]);
+					positions[i] = position;
+				}
+				Parallel.For(0, TotalThumbnails, parallelOptions, i => {
 					var row = i / columns;
 					var column = i % columns;
 					var cellWidth = columnEdges[column + 1] - columnEdges[column];
 					var cellHeight = rowEdges[row + 1] - rowEdges[row];
 					var ffMpeg = new FFmpegWrapper.FFmpegWrapper();
-					position += Convert.ToSingle(mediaInfo.Duration.TotalSeconds * positionList[i]);
-					thumbnails[i] = ffMpeg.GetVideoThumbnail(f.File, position, cellWidth, cellHeight);
-				}
+					thumbnails[i] = ffMpeg.GetVideoThumbnail(f.File, positions[i], cellWidth, cellHeight);
+				});
 
 				var imageInfo = new SKImageInfo(layout.Width, layout.Height);
 				using (var surface = SKSurface.Create(imageInfo)) {
