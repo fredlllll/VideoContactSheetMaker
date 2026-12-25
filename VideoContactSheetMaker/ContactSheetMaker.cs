@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Threading;
 using System.Threading.Tasks;
 using SkiaSharp;
 
@@ -17,25 +16,6 @@ namespace VideoContactSheetMaker {
 		private int TotalThumbnails => Settings.Rows * Settings.Columns;
 
 		private readonly Dictionary<CustomFonts, SKTypeface> TextFonts = new Dictionary<CustomFonts, SKTypeface>();
-
-		sealed class FileJob {
-			public InputFile Input;
-			public string OutputFile;
-			public FFProbeWrapper.MediaInfo MediaInfo;
-			public FFProbeWrapper.MediaInfo.StreamInfo VideoStream;
-			public SheetLayout Layout;
-			public int[] ColumnEdges;
-			public int[] RowEdges;
-			public float[] Positions;
-			public byte[][] Thumbnails;
-			public Stopwatch Stopwatch;
-			public int RemainingThumbnails;
-		}
-
-		sealed class ThumbnailTask {
-			public FileJob Job;
-			public int Index;
-		}
 
 		public ContactSheetMaker(SheetSettings settings, List<InputFile> includes, bool recursive, string outputPath) {
 			Settings = settings;
@@ -104,54 +84,54 @@ namespace VideoContactSheetMaker {
 			return edges;
 		}
 
+		string GetOutputFile(InputFile f) {
+			return Utils.SafePathCombine(string.IsNullOrEmpty(OutputFolder) ? (f.Type == InputFileType.Url ? Utils.CurrentDirectory : System.IO.Path.GetDirectoryName(f.File)) : OutputFolder,
+				f.FilenameWithoutExtension + ".jpg");
+		}
+
 		public void CreateThumbnails() {
+			var activeFiles = new List<InputFile>();
+			foreach (var f in InputFiles) {
+				var outputFile = GetOutputFile(f);
+				if (!Settings.Overwrite && System.IO.File.Exists(outputFile)) {
+					Console.WriteLine($"Skipping '{f.Filename}' ('{outputFile}' already exists).");
+					continue;
+				}
+				activeFiles.Add(f);
+			}
+			if (activeFiles.Count == 0)
+				return;
+
 			var positionList = new float[TotalThumbnails];
 			for (var i = 0; i < TotalThumbnails; i++) {
 				positionList[i] = 1.0F / (TotalThumbnails + 1);
 			}
 
-			var columns = Settings.Columns;
-			var rows = Settings.Rows;
-			var parallelOptions = new ParallelOptions {
-				MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount)
-			};
-
-			var jobs = new FileJob[InputFiles.Count];
-			Parallel.For(0, InputFiles.Count, parallelOptions, index => {
-				jobs[index] = PrepareFile(InputFiles[index], columns, rows, positionList);
-			});
-
-			var tasks = new List<ThumbnailTask>();
-			foreach (var job in jobs) {
-				if (job == null)
-					continue;
-				for (var i = 0; i < job.Thumbnails.Length; i++) {
-					tasks.Add(new ThumbnailTask { Job = job, Index = i });
+			// Split the CPU budget between concurrent files and concurrent thumbnails per file.
+			var maxConcurrency = Math.Max(1, Environment.ProcessorCount);
+			var fileParallelism = 1;
+			var bestTotal = 0;
+			var maxFiles = Math.Min(activeFiles.Count, maxConcurrency);
+			for (var candidates = maxFiles; candidates >= 1; candidates--) {
+				var perFile = Math.Max(1, maxConcurrency / candidates);
+				var total = candidates * perFile;
+				if (total > bestTotal) {
+					bestTotal = total;
+					fileParallelism = candidates;
 				}
 			}
 
-			Parallel.ForEach(tasks, parallelOptions, task => {
-				var job = task.Job;
-				var i = task.Index;
-				var row = i / columns;
-				var column = i % columns;
-				var cellWidth = job.ColumnEdges[column + 1] - job.ColumnEdges[column];
-				var cellHeight = job.RowEdges[row + 1] - job.RowEdges[row];
-				var ffMpeg = new FFmpegWrapper.FFmpegWrapper();
-				job.Thumbnails[i] = ffMpeg.GetVideoThumbnail(job.Input.File, job.Positions[i], cellWidth, cellHeight);
-				if (Interlocked.Decrement(ref job.RemainingThumbnails) == 0)
-					RenderSheet(job, columns, rows, positionList);
-			});
+			var fileOptions = new ParallelOptions { MaxDegreeOfParallelism = fileParallelism };
+			var thumbnailOptions = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, maxConcurrency / fileParallelism) };
+			var columns = Settings.Columns;
+			var rows = Settings.Rows;
+
+			Parallel.ForEach(activeFiles, fileOptions,
+				f => ProcessFile(f, columns, rows, positionList, thumbnailOptions));
 		}
 
-		FileJob PrepareFile(InputFile f, int columns, int rows, float[] positionList) {
-			var outputFile = Utils.SafePathCombine(string.IsNullOrEmpty(OutputFolder) ? (f.Type == InputFileType.Url ? Utils.CurrentDirectory : System.IO.Path.GetDirectoryName(f.File)) : OutputFolder,
-				f.FilenameWithoutExtension + ".jpg");
-			if (!Settings.Overwrite && System.IO.File.Exists(outputFile)) {
-				Console.WriteLine($"Skipping '{f.Filename}' ('{outputFile}' already exists).");
-				return null;
-			}
-
+		void ProcessFile(InputFile f, int columns, int rows, float[] positionList, ParallelOptions thumbnailOptions) {
+			var outputFile = GetOutputFile(f);
 			var st = Stopwatch.StartNew();
 			Console.WriteLine($"Processing '{f.Filename}'...");
 			var ffProbe = new FFProbeWrapper.FFProbeWrapper();
@@ -162,37 +142,24 @@ namespace VideoContactSheetMaker {
 			var layout = SheetLayout.Calculate(rows, columns, Settings.HasHeader, thumbnailAspect,
 				Settings.RequestedSheetWidth, Settings.RequestedSheetHeight);
 			var headerHeight = Settings.HasHeader ? HeaderHeight : 0;
+			var columnEdges = BuildEdges(0, layout.Width, columns);
+			var rowEdges = BuildEdges(headerHeight, layout.Height - headerHeight, rows);
 
+			var thumbnails = new byte[TotalThumbnails][];
 			var positions = new float[TotalThumbnails];
 			var position = 0f;
 			for (int i = 0; i < TotalThumbnails; i++) {
 				position += Convert.ToSingle(mediaInfo.Duration.TotalSeconds * positionList[i]);
 				positions[i] = position;
 			}
-
-			return new FileJob {
-				Input = f,
-				OutputFile = outputFile,
-				MediaInfo = mediaInfo,
-				VideoStream = videoStream,
-				Layout = layout,
-				ColumnEdges = BuildEdges(0, layout.Width, columns),
-				RowEdges = BuildEdges(headerHeight, layout.Height - headerHeight, rows),
-				Positions = positions,
-				Thumbnails = new byte[TotalThumbnails][],
-				Stopwatch = st,
-				RemainingThumbnails = TotalThumbnails
-			};
-		}
-
-		void RenderSheet(FileJob job, int columns, int rows, float[] positionList) {
-			var f = job.Input;
-			var mediaInfo = job.MediaInfo;
-			var videoStream = job.VideoStream;
-			var layout = job.Layout;
-			var columnEdges = job.ColumnEdges;
-			var rowEdges = job.RowEdges;
-			var thumbnails = job.Thumbnails;
+			Parallel.For(0, TotalThumbnails, thumbnailOptions, i => {
+				var row = i / columns;
+				var column = i % columns;
+				var cellWidth = columnEdges[column + 1] - columnEdges[column];
+				var cellHeight = rowEdges[row + 1] - rowEdges[row];
+				var ffMpeg = new FFmpegWrapper.FFmpegWrapper();
+				thumbnails[i] = ffMpeg.GetVideoThumbnail(f.File, positions[i], cellWidth, cellHeight);
+			});
 
 			var imageInfo = new SKImageInfo(layout.Width, layout.Height);
 			using (var surface = SKSurface.Create(imageInfo)) {
@@ -261,14 +228,13 @@ namespace VideoContactSheetMaker {
 
 				using (var img = surface.Snapshot())
 				using (var data = img.Encode(SKEncodedImageFormat.Jpeg, 100))
-				using (var output = System.IO.File.Create(job.OutputFile)) {
+				using (var output = System.IO.File.Create(outputFile)) {
 					data.SaveTo(output);
 				}
 			}
 
-			job.Thumbnails = null;
-			job.Stopwatch.Stop();
-			Console.WriteLine($"'{job.OutputFile}' created in {job.Stopwatch.Elapsed}");
+			st.Stop();
+			Console.WriteLine($"'{outputFile}' created in {st.Elapsed}");
 		}
 
 		static FFProbeWrapper.MediaInfo.StreamInfo GetVideoStream(FFProbeWrapper.MediaInfo mediaInfo) {
